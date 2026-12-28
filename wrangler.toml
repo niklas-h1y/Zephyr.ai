@@ -1,0 +1,12 @@
+name = "zephyr-api-proxy"
+main = "worker/index.js"
+compatibility_date = "2026-12-28"
+workers_dev = true
+
+[observability]
+enabled = true
+
+[[ratelimits]]
+name = "FREE_CHAT_LIMITER"
+namespace_id = "872641"
+simple = { limit = 12, period = 60 }
