@@ -21,8 +21,8 @@
 
 .captcha-card{width:min(480px,100%);max-height:92dvh;overflow:auto;background:#22252e;border:1px solid rgba(255,255,255,.13);border-radius:20px;padding:22px;box-shadow:0 25px 80px #0009}
 .captcha-card h2{font-size:18px;font-weight:600;margin:0 0 6px}.captcha-card p{font-size:12px;color:var(--muted);line-height:1.55;margin:0 0 14px}
-.kinetic-image{display:block;width:100%;height:auto;min-height:110px;object-fit:contain;background:#f3f3f3;border:1px solid #59606a;border-radius:9px;margin:12px 0}
-.captcha-code{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#171a21;color:var(--text);font-size:20px;letter-spacing:.28em;text-align:center}
+.kinetic-canvas-frame{width:100%;background:#000;border:1px solid #59606a;border-radius:9px;overflow:hidden;margin:12px 0}.kinetic-canvas-frame canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+.captcha-code{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#171a21;color:var(--text);font-size:20px;letter-spacing:.22em;text-align:center;text-transform:uppercase}
 .captcha-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
 #hcaptchaWidget{min-height:78px;display:flex;justify-content:center;overflow:hidden}
 @media(max-width:420px){.captcha-card{padding:15px}.captcha-code{font-size:18px}}
@@ -58,9 +58,9 @@
   <h2 id="captchaTitle">A quick human check</h2>
   <p>Complete both checks to send your message. The moving code expires after three minutes and can only be used once.</p>
   <div id="hcaptchaWidget"></div>
-  <p><strong style="color:var(--text)">Kinetic CAPTCHA</strong> · Type the five digits as they move across the static.</p>
-  <img class="kinetic-image" id="kineticImage" alt="Moving five-digit code over animated static">
-  <input class="captcha-code" id="kineticAnswer" type="text" inputmode="numeric" autocomplete="off" maxlength="5" pattern="[0-9]{5}" placeholder="5-DIGIT CODE" aria-label="Five digit CAPTCHA code">
+  <p><strong style="color:var(--text)">Kinetic CAPTCHA</strong> · Type the five characters as they move across the static.</p>
+  <div class="kinetic-canvas-frame"><canvas id="kineticCanvas" width="220" height="84" aria-label="Animated kinetic CAPTCHA: letters move left while static moves right"></canvas></div>
+  <input class="captcha-code" id="kineticAnswer" type="text" inputmode="numeric" autocomplete="off" maxlength="5" autocapitalize="characters" pattern="[A-HJ-NP-Z2-9]{5}" placeholder="ENTER 5 CHARACTERS" aria-label="Five digit CAPTCHA code">
   <div class="captcha-actions">
    <button class="secondary" id="refreshKinetic" type="button">New code</button>
    <button class="secondary" id="cancelCaptcha" type="button">Cancel</button>
@@ -97,10 +97,26 @@
   });
   return hcaptchaLoadPromise;
  }
+ const kineticCanvas=$("kineticCanvas"),kineticCtx=kineticCanvas.getContext("2d",{alpha:false});
+ const KW=kineticCanvas.width,KH=kineticCanvas.height,maskCanvas=document.createElement("canvas");
+ maskCanvas.width=KW;maskCanvas.height=KH;const maskCtx=maskCanvas.getContext("2d");
+ let kineticCode="",bgNoise=new Uint8Array(KW*KH),fgNoise=new Uint8Array(KW*KH),kineticOffset=0,kineticLast=0,kineticAnim=0,kineticRunning=false;
+ function fillKineticNoise(arr){for(let i=0;i<arr.length;i++)arr[i]=Math.random()<.5?0:255}
+ function buildKineticMask(){maskCtx.fillStyle="#000";maskCtx.fillRect(0,0,KW,KH);maskCtx.fillStyle="#fff";maskCtx.font="900 40px Arial,Helvetica,sans-serif";maskCtx.textAlign="center";maskCtx.textBaseline="middle";maskCtx.fillText(kineticCode,KW/2,KH/2+2)}
+ function drawKineticFrame(){
+  const mask=maskCtx.getImageData(0,0,KW,KH).data,frame=kineticCtx.createImageData(KW,KH),out=frame.data,shift=Math.floor(kineticOffset)%KW;
+  for(let y=0;y<KH;y++)for(let x=0;x<KW;x++){const idx=y*KW+x,p=idx*4,isText=mask[p]>128;let v;if(isText){const sx=(x+shift)%KW;v=fgNoise[y*KW+sx]}else{const bx=(x-shift+KW)%KW;v=bgNoise[y*KW+bx]}out[p]=out[p+1]=out[p+2]=v;out[p+3]=255}
+  kineticCtx.putImageData(frame,0,0);
+ }
+ function kineticLoop(ts){if(!kineticRunning)return;if(!kineticLast)kineticLast=ts;if(ts-kineticLast>25){kineticOffset+=1;kineticLast=ts}drawKineticFrame();kineticAnim=requestAnimationFrame(kineticLoop)}
+ function stopKinetic(){kineticRunning=false;cancelAnimationFrame(kineticAnim)}
+ function startKinetic(code){stopKinetic();kineticCode=String(code||"").toUpperCase();kineticOffset=0;kineticLast=0;fillKineticNoise(bgNoise);fillKineticNoise(fgNoise);buildKineticMask();kineticRunning=true;kineticAnim=requestAnimationFrame(kineticLoop)}
  async function refreshKinetic(){
+  stopKinetic();
   const r=await fetch(PROXY+"/captcha/challenge",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
   const data=await r.json();if(!r.ok)throw new Error(data.error||"Could not create CAPTCHA challenge.");
-  activeChallenge=data; $("kineticImage").src=data.image; $("kineticAnswer").value="";
+  if(!data.challengeId||!data.visualCode)throw new Error("The kinetic challenge response was incomplete.");
+  activeChallenge=data;startKinetic(data.visualCode);$("kineticAnswer").value="";
  }
  async function openCaptcha(){
   $("captchaDialog").classList.add("open");$("captchaError").textContent="";$("kineticAnswer").value="";
@@ -119,7 +135,7 @@
   });
  }
  function closeCaptcha(result){
-  $("captchaDialog").classList.remove("open");
+  stopKinetic();$("captchaDialog").classList.remove("open");
   if(captchaResolver){captchaResolver(result);captchaResolver=null}
  }
  $("refreshKinetic").addEventListener("click",async()=>{try{await refreshKinetic();$("captchaError").textContent=""}catch(e){$("captchaError").textContent=e.message}});
@@ -129,7 +145,7 @@
   const answer=$("kineticAnswer").value.trim();
   if(!token){$("captchaError").textContent="Please complete the hCaptcha checkbox.";return}
   if(!/^\d{5}$/.test(answer)){$("captchaError").textContent="Enter all five digits from the moving image.";return}
-  closeCaptcha({hcaptchaToken:token,kineticChallengeId:activeChallenge?.challengeId,kineticAnswer:answer});
+  closeCaptcha({hcaptchaToken:token,kineticChallengeId:activeChallenge?.challengeId,kineticAnswer:answer.toUpperCase()});
  });
 
  const updateModelLabel=()=>{$("modelButton").textContent="Model: "+model()+(hasPersonalKey()?" · BYOK":" · Free")};
