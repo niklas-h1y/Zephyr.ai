@@ -85,6 +85,11 @@
  const hasPersonalKey=()=>!!localStorage.getItem(KEY);
  const PROXY="https://lajyjvrgdyqhpxyxosoc.supabase.co/functions/v1/zephyr-proxy";
  const HCAPTCHA_SITEKEY="adb648c2-4b62-4b56-a54a-677c7988c27a";
+ const CAPTCHA_PASS_KEY="zephyr_captcha_pass_v1";
+ function getCaptchaPass(){
+  try{const saved=JSON.parse(localStorage.getItem(CAPTCHA_PASS_KEY)||"null");if(saved&&saved.token&&Number(saved.expiresAt)>Date.now()+5000)return saved.token;localStorage.removeItem(CAPTCHA_PASS_KEY)}catch{localStorage.removeItem(CAPTCHA_PASS_KEY)}
+  return "";
+ }
  let hcaptchaLoadPromise=null,hcaptchaWidget=null,activeChallenge=null,captchaResolver=null;
  function ensureHCaptcha(){
   if(window.hcaptcha)return Promise.resolve(window.hcaptcha);
@@ -219,13 +224,13 @@
  });
  $("newChat").addEventListener("click",newConversation);$("savedChats").addEventListener("click",showSaved);$("personality").addEventListener("click",showPersonality);$("customPrompt").addEventListener("click",showCustomPrompt);
  function add(role,content){history.push({role,content});history=history.slice(-100);persist();view="chat";render()}
- async function submit(){const text=input.value.trim();if(!text||busy)return;error.textContent="";const personalKey=localStorage.getItem(KEY);if(!personalKey&&!freeModelsReady){await loadFreeModels();if(!freeModelsReady||!freeModels.length){error.textContent="Free access is temporarily unavailable. Please try again shortly.";return}}let captcha=null;if(!personalKey){captcha=await captchaGate();if(!captcha)return}if(view!=="chat"){view="chat";render()}add("user",text);input.value="";input.style.height="auto";busy=true;send.disabled=true;send.textContent="…";const pending=document.createElement("div");pending.className="thinking";pending.textContent="Zephyr is listening…";messages.append(pending);chat.scrollTop=chat.scrollHeight;
+ async function submit(){const text=input.value.trim();if(!text||busy)return;error.textContent="";const personalKey=localStorage.getItem(KEY);if(!personalKey&&!freeModelsReady){await loadFreeModels();if(!freeModelsReady||!freeModels.length){error.textContent="Free access is temporarily unavailable. Please try again shortly.";return}}let captcha=null;if(!personalKey){const existingPass=getCaptchaPass();if(existingPass)captcha={captchaPass:existingPass};else{captcha=await captchaGate();if(!captcha)return}}if(view!=="chat"){view="chat";render()}add("user",text);input.value="";input.style.height="auto";busy=true;send.disabled=true;send.textContent="…";const pending=document.createElement("div");pending.className="thinking";pending.textContent="Zephyr is listening…";messages.append(pending);chat.scrollTop=chat.scrollHeight;
   try{
    const target=personalKey?"https://gen.pollinations.ai/v1/chat/completions":PROXY+"/chat/completions";
    const headers={"Content-Type":"application/json"};if(personalKey)headers.Authorization="Bearer "+personalKey;
    const payload={model:model(),messages:[{role:"system",content:systemPrompt()},...history.map(({role,content})=>({role,content}))],stream:false,max_tokens:900};
    if(captcha)Object.assign(payload,captcha);
-   const response=await fetch(target,{method:"POST",headers,body:JSON.stringify(payload)});if(!response.ok){let detail="";try{detail=(await response.text()).slice(0,400)}catch{}throw new Error("Pollinations API error ("+response.status+")"+(detail?": "+detail:""))}const data=await response.json();let answer=data.choices?.[0]?.message?.content;if(Array.isArray(answer))answer=answer.map(part=>part.text||"").join("");if(typeof answer!=="string"||!answer.trim())throw new Error("Pollinations returned an empty response.");pending.remove();add("assistant",answer.trim())
+   const response=await fetch(target,{method:"POST",headers,body:JSON.stringify(payload)});if(!personalKey){const issued=response.headers.get("X-Zephyr-Captcha-Pass"),expires=Number(response.headers.get("X-Zephyr-Captcha-Expires")||0);if(issued&&expires>Date.now())localStorage.setItem(CAPTCHA_PASS_KEY,JSON.stringify({token:issued,expiresAt:expires}));if(response.status===403){localStorage.removeItem(CAPTCHA_PASS_KEY)}}if(!response.ok){let detail="";try{detail=(await response.text()).slice(0,400)}catch{}throw new Error("Pollinations API error ("+response.status+")"+(detail?": "+detail:""))}const data=await response.json();let answer=data.choices?.[0]?.message?.content;if(Array.isArray(answer))answer=answer.map(part=>part.text||"").join("");if(typeof answer!=="string"||!answer.trim())throw new Error("Pollinations returned an empty response.");pending.remove();add("assistant",answer.trim())
   }catch(e){pending.remove();if(history.at(-1)?.role==="user"&&history.at(-1)?.content===text){history.pop();persist();render()}input.value=text;error.textContent=e.message||"Something went wrong. Check your connection and API key."}finally{busy=false;send.disabled=false;send.textContent="↑";input.focus()}}
  $("form").addEventListener("submit",e=>{e.preventDefault();submit()});input.addEventListener("input",()=>{input.style.height="auto";input.style.height=Math.min(input.scrollHeight,180)+"px"});input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("form").requestSubmit()}});
  render();
