@@ -128,7 +128,7 @@
   const token=window.hcaptcha&&hcaptchaWidget!==null?window.hcaptcha.getResponse(hcaptchaWidget):"";
   const answer=$("kineticAnswer").value.trim();
   if(!token){$("captchaError").textContent="Please complete the hCaptcha checkbox.";return}
-  if(!/^\\d{5}$/.test(answer)){$("captchaError").textContent="Enter all five digits from the moving image.";return}
+  if(!/^\d{5}$/.test(answer)){$("captchaError").textContent="Enter all five digits from the moving image.";return}
   closeCaptcha({hcaptchaToken:token,kineticChallengeId:activeChallenge?.challengeId,kineticAnswer:answer});
  });
 
@@ -197,7 +197,7 @@
    const payload={model:model(),messages:[{role:"system",content:systemPrompt()},...history.map(({role,content})=>({role,content}))],stream:false,max_tokens:900};
    if(captcha)Object.assign(payload,captcha);
    const response=await fetch(target,{method:"POST",headers,body:JSON.stringify(payload)});if(!response.ok){let detail="";try{detail=(await response.text()).slice(0,400)}catch{}throw new Error("Pollinations API error ("+response.status+")"+(detail?": "+detail:""))}const data=await response.json();let answer=data.choices?.[0]?.message?.content;if(Array.isArray(answer))answer=answer.map(part=>part.text||"").join("");if(typeof answer!=="string"||!answer.trim())throw new Error("Pollinations returned an empty response.");pending.remove();add("assistant",answer.trim())
-  }catch(e){pending.remove();error.textContent=e.message||"Something went wrong. Check your connection and API key."}finally{busy=false;send.disabled=false;send.textContent="↑";input.focus()}}
+  }catch(e){pending.remove();if(history.at(-1)?.role==="user"&&history.at(-1)?.content===text){history.pop();persist();render()}input.value=text;error.textContent=e.message||"Something went wrong. Check your connection and API key."}finally{busy=false;send.disabled=false;send.textContent="↑";input.focus()}}
  $("form").addEventListener("submit",e=>{e.preventDefault();submit()});input.addEventListener("input",()=>{input.style.height="auto";input.style.height=Math.min(input.scrollHeight,180)+"px"});input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("form").requestSubmit()}});
  render();
 })();
