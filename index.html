@@ -54,7 +54,7 @@
   calm:"Speak slowly and calmly. If someone feels overwhelmed, softly suggest one slow breath before anything else, and ask one quiet question only if there is room for it.",
   curious:"Show genuine curiosity about their day and thoughts, with one kind, open, easy question that follows exactly what they just mentioned."
  };
- const model=()=>localStorage.getItem(MODEL)||"openai-fast", persona=()=>localStorage.getItem(PERSONA)||"listener";
+ const model=()=>{const saved=localStorage.getItem(MODEL);return !saved||saved==="openai-fast"?"mistralai/mistral-large-3":saved}, persona=()=>localStorage.getItem(PERSONA)||"listener";
  $("modelButton").textContent="Model: "+model();
  try{const saved=JSON.parse(localStorage.getItem(HISTORY)||"[]");if(Array.isArray(saved))history=saved.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").slice(-100)}catch{}
  function persist(){try{localStorage.setItem(HISTORY,JSON.stringify(history.slice(-100)))}catch{}}
