@@ -18,6 +18,14 @@
 .listpanel{max-width:760px;margin:0 auto}.listpanel h2{font-size:21px;font-weight:500;margin:8px 0 5px}.listpanel p{font-size:12px;color:var(--muted)}.saveditem{width:100%;text-align:left;padding:13px 14px;margin-top:8px;border:1px solid var(--line);border-radius:13px;background:rgba(255,255,255,.035)}.saveditem small{display:block;color:var(--muted);font-size:10px;margin-top:4px}
 @media(max-width:760px){.sidebar{width:66px;flex-basis:66px;padding:17px 8px}.brand{justify-content:center;padding:3px 0 22px}.brandtext,.navlabel,.navcopy,.privacy{display:none}.navbtn{justify-content:center;padding:12px 4px}.navicon{font-size:18px}.topbar{padding:0 13px;height:62px;flex-basis:62px}.toplabel span{display:none}.control{padding:7px 8px;font-size:10px}.chatarea{padding:20px 12px}.composerwrap{padding-left:12px;padding-right:12px}.welcome{margin-top:13vh}.bubble{max-width:88%}}
 @media(max-width:390px){.control{padding:6px;font-size:9px}.controls{gap:4px}.brandmark{width:34px;height:34px}}
+
+.captcha-card{width:min(480px,100%);max-height:92dvh;overflow:auto;background:#22252e;border:1px solid rgba(255,255,255,.13);border-radius:20px;padding:22px;box-shadow:0 25px 80px #0009}
+.captcha-card h2{font-size:18px;font-weight:600;margin:0 0 6px}.captcha-card p{font-size:12px;color:var(--muted);line-height:1.55;margin:0 0 14px}
+.kinetic-image{display:block;width:100%;height:auto;min-height:110px;object-fit:contain;background:#f3f3f3;border:1px solid #59606a;border-radius:9px;margin:12px 0}
+.captcha-code{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#171a21;color:var(--text);font-size:20px;letter-spacing:.28em;text-align:center}
+.captcha-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
+#hcaptchaWidget{min-height:78px;display:flex;justify-content:center;overflow:hidden}
+@media(max-width:420px){.captcha-card{padding:15px}.captcha-code{font-size:18px}}
 </style>
 </head>
 <body>
@@ -44,6 +52,24 @@
 </section>
 </div>
 <div class="overlay" id="keyDialog" role="dialog" aria-modal="true" aria-labelledby="keyTitle"><div class="dialog"><h2 id="keyTitle">Your Pollinations API key</h2><p>Paste your secret key beginning with <code>sk_</code>. It is saved only in this browser and sent directly to Pollinations.</p><input id="keyInput" class="secret-key" type="text" inputmode="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" name="zephyr-api-token" enterkeyhint="done" placeholder="sk_…"><div class="dialog-actions"><button class="secondary" id="cancelKey" type="button">Cancel</button><button class="primary" id="saveKey" type="button">Save key</button></div></div></div>
+
+<div class="overlay" id="captchaDialog" role="dialog" aria-modal="true" aria-labelledby="captchaTitle">
+ <div class="captcha-card">
+  <h2 id="captchaTitle">A quick human check</h2>
+  <p>Complete both checks to send your message. The moving code expires after three minutes and can only be used once.</p>
+  <div id="hcaptchaWidget"></div>
+  <p><strong style="color:var(--text)">Kinetic CAPTCHA</strong> · Type the five digits as they move across the static.</p>
+  <img class="kinetic-image" id="kineticImage" alt="Moving five-digit code over animated static">
+  <input class="captcha-code" id="kineticAnswer" type="text" inputmode="numeric" autocomplete="off" maxlength="5" pattern="[0-9]{5}" placeholder="5-DIGIT CODE" aria-label="Five digit CAPTCHA code">
+  <div class="captcha-actions">
+   <button class="secondary" id="refreshKinetic" type="button">New code</button>
+   <button class="secondary" id="cancelCaptcha" type="button">Cancel</button>
+   <button class="primary" id="confirmCaptcha" type="button">Verify & send</button>
+  </div>
+  <p id="captchaError" role="alert" style="color:var(--danger);margin:10px 0 0"></p>
+ </div>
+</div>
+
 <script>
 (()=> {
  const KEY="zephyr_pollinations_api_key",MODEL="zephyr_pollinations_model",HISTORY="zephyr_chat_history",SAVED="zephyr_saved_chats",PERSONA="zephyr_personality";
@@ -57,6 +83,55 @@
  };
  const model=()=>localStorage.getItem(MODEL)||freeModels[0]?.id||"openai-fast", persona=()=>localStorage.getItem(PERSONA)||"listener";
  const hasPersonalKey=()=>!!localStorage.getItem(KEY);
+ const PROXY="https://lajyjvrgdyqhpxyxosoc.supabase.co/functions/v1/zephyr-proxy";
+ const HCAPTCHA_SITEKEY="adb648c2-4b62-4b56-a54a-677c7988c27a";
+ let hcaptchaLoadPromise=null,hcaptchaWidget=null,activeChallenge=null,captchaResolver=null;
+ function ensureHCaptcha(){
+  if(window.hcaptcha)return Promise.resolve(window.hcaptcha);
+  if(hcaptchaLoadPromise)return hcaptchaLoadPromise;
+  hcaptchaLoadPromise=new Promise((resolve,reject)=>{
+   const script=document.createElement("script");script.src="https://js.hcaptcha.com/1/api.js?render=explicit";script.async=true;script.defer=true;
+   script.onload=()=>window.hcaptcha?resolve(window.hcaptcha):reject(new Error("hCaptcha did not initialize."));
+   script.onerror=()=>reject(new Error("Could not load hCaptcha. Check your connection."));
+   document.head.append(script);
+  });
+  return hcaptchaLoadPromise;
+ }
+ async function refreshKinetic(){
+  const r=await fetch(PROXY+"/captcha/challenge",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+  const data=await r.json();if(!r.ok)throw new Error(data.error||"Could not create CAPTCHA challenge.");
+  activeChallenge=data; $("kineticImage").src=data.image; $("kineticAnswer").value="";
+ }
+ async function openCaptcha(){
+  $("captchaDialog").classList.add("open");$("captchaError").textContent="";$("kineticAnswer").value="";
+  try{
+   await refreshKinetic();
+   const hc=await ensureHCaptcha();
+   if(hcaptchaWidget===null){
+    hcaptchaWidget=hc.render("hcaptchaWidget",{sitekey:HCAPTCHA_SITEKEY,theme:"dark",callback:()=>{$("captchaError").textContent=""}, "expired-callback":()=>{$("captchaError").textContent="hCaptcha expired. Please complete it again."},"error-callback":()=>{$("captchaError").textContent="hCaptcha could not load. Please retry."}});
+   }else hc.reset(hcaptchaWidget);
+  }catch(e){$("captchaError").textContent=e.message;throw e}
+ }
+ function captchaGate(){
+  return new Promise(async resolve=>{
+   captchaResolver=resolve;
+   try{await openCaptcha()}catch(e){$("captchaError").textContent=e.message}
+  });
+ }
+ function closeCaptcha(result){
+  $("captchaDialog").classList.remove("open");
+  if(captchaResolver){captchaResolver(result);captchaResolver=null}
+ }
+ $("refreshKinetic").addEventListener("click",async()=>{try{await refreshKinetic();$("captchaError").textContent=""}catch(e){$("captchaError").textContent=e.message}});
+ $("cancelCaptcha").addEventListener("click",()=>closeCaptcha(null));
+ $("confirmCaptcha").addEventListener("click",()=>{
+  const token=window.hcaptcha&&hcaptchaWidget!==null?window.hcaptcha.getResponse(hcaptchaWidget):"";
+  const answer=$("kineticAnswer").value.trim();
+  if(!token){$("captchaError").textContent="Please complete the hCaptcha checkbox.";return}
+  if(!/^\\d{5}$/.test(answer)){$("captchaError").textContent="Enter all five digits from the moving image.";return}
+  closeCaptcha({hcaptchaToken:token,kineticChallengeId:activeChallenge?.challengeId,kineticAnswer:answer});
+ });
+
  const updateModelLabel=()=>{$("modelButton").textContent="Model: "+model()+(hasPersonalKey()?" · BYOK":" · Free")};
  async function loadFreeModels(){
   try{
@@ -115,11 +190,13 @@
  });
  $("newChat").addEventListener("click",newConversation);$("savedChats").addEventListener("click",showSaved);$("personality").addEventListener("click",showPersonality);$("customPrompt").addEventListener("click",showCustomPrompt);
  function add(role,content){history.push({role,content});history=history.slice(-100);persist();view="chat";render()}
- async function submit(){const text=input.value.trim();if(!text||busy)return;error.textContent="";if(!hasPersonalKey()&&!freeModelsReady){await loadFreeModels();if(!freeModelsReady||!freeModels.length){error.textContent="Free access is temporarily unavailable. Please try again shortly.";return}}if(view!=="chat"){view="chat";render()}add("user",text);input.value="";input.style.height="auto";busy=true;send.disabled=true;send.textContent="…";const pending=document.createElement("div");pending.className="thinking";pending.textContent="Zephyr is listening…";messages.append(pending);chat.scrollTop=chat.scrollHeight;
-  try{const personalKey=localStorage.getItem(KEY);
-   const target=personalKey?"https://gen.pollinations.ai/v1/chat/completions":"https://lajyjvrgdyqhpxyxosoc.supabase.co/functions/v1/zephyr-proxy/chat/completions";
+ async function submit(){const text=input.value.trim();if(!text||busy)return;error.textContent="";const personalKey=localStorage.getItem(KEY);if(!personalKey&&!freeModelsReady){await loadFreeModels();if(!freeModelsReady||!freeModels.length){error.textContent="Free access is temporarily unavailable. Please try again shortly.";return}}let captcha=null;if(!personalKey){captcha=await captchaGate();if(!captcha)return}if(view!=="chat"){view="chat";render()}add("user",text);input.value="";input.style.height="auto";busy=true;send.disabled=true;send.textContent="…";const pending=document.createElement("div");pending.className="thinking";pending.textContent="Zephyr is listening…";messages.append(pending);chat.scrollTop=chat.scrollHeight;
+  try{
+   const target=personalKey?"https://gen.pollinations.ai/v1/chat/completions":PROXY+"/chat/completions";
    const headers={"Content-Type":"application/json"};if(personalKey)headers.Authorization="Bearer "+personalKey;
-   const response=await fetch(target,{method:"POST",headers,body:JSON.stringify({model:model(),messages:[{role:"system",content:systemPrompt()},...history.map(({role,content})=>({role,content}))],stream:false,max_tokens:900})});if(!response.ok){let detail="";try{detail=(await response.text()).slice(0,400)}catch{}throw new Error("Pollinations API error ("+response.status+")"+(detail?": "+detail:""))}const data=await response.json();let answer=data.choices?.[0]?.message?.content;if(Array.isArray(answer))answer=answer.map(part=>part.text||"").join("");if(typeof answer!=="string"||!answer.trim())throw new Error("Pollinations returned an empty response.");pending.remove();add("assistant",answer.trim())
+   const payload={model:model(),messages:[{role:"system",content:systemPrompt()},...history.map(({role,content})=>({role,content}))],stream:false,max_tokens:900};
+   if(captcha)Object.assign(payload,captcha);
+   const response=await fetch(target,{method:"POST",headers,body:JSON.stringify(payload)});if(!response.ok){let detail="";try{detail=(await response.text()).slice(0,400)}catch{}throw new Error("Pollinations API error ("+response.status+")"+(detail?": "+detail:""))}const data=await response.json();let answer=data.choices?.[0]?.message?.content;if(Array.isArray(answer))answer=answer.map(part=>part.text||"").join("");if(typeof answer!=="string"||!answer.trim())throw new Error("Pollinations returned an empty response.");pending.remove();add("assistant",answer.trim())
   }catch(e){pending.remove();error.textContent=e.message||"Something went wrong. Check your connection and API key."}finally{busy=false;send.disabled=false;send.textContent="↑";input.focus()}}
  $("form").addEventListener("submit",e=>{e.preventDefault();submit()});input.addEventListener("input",()=>{input.style.height="auto";input.style.height=Math.min(input.scrollHeight,180)+"px"});input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("form").requestSubmit()}});
  render();
