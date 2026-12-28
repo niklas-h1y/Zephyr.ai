@@ -122,6 +122,7 @@
  }
  function kineticLoop(ts){if(!kineticRunning)return;if(!kineticLast)kineticLast=ts;if(ts-kineticLast>25){kineticOffset+=1;kineticLast=ts}drawKineticFrame();kineticAnim=requestAnimationFrame(kineticLoop)}
  function stopKinetic(){kineticRunning=false;cancelAnimationFrame(kineticAnim)}
+ function showKineticMessage(message){stopKinetic();if(!kineticCtx)return;kineticCtx.fillStyle="#171a22";kineticCtx.fillRect(0,0,KW,KH);kineticCtx.fillStyle="#e7e9ef";kineticCtx.font="600 12px Arial,sans-serif";kineticCtx.textAlign="center";kineticCtx.textBaseline="middle";kineticCtx.fillText(String(message||"Challenge unavailable").slice(0,48),KW/2,KH/2)}
  function startKinetic(code){stopKinetic();kineticCode=String(code||"").toUpperCase();kineticOffset=0;kineticLast=0;fillKineticNoise(bgNoise);fillKineticNoise(fgNoise);buildKineticMask();kineticCtx.fillStyle="#fff";kineticCtx.fillRect(0,0,KW,KH);drawKineticFrame();kineticRunning=true;kineticAnim=requestAnimationFrame(kineticLoop)}
  async function refreshKinetic(){
   stopKinetic();
@@ -138,7 +139,7 @@
    if(hcaptchaWidget===null){
     hcaptchaWidget=hc.render("hcaptchaWidget",{sitekey:HCAPTCHA_SITEKEY,theme:"dark",callback:()=>{$("captchaError").textContent=""}, "expired-callback":()=>{$("captchaError").textContent="hCaptcha expired. Please complete it again."},"error-callback":()=>{$("captchaError").textContent="hCaptcha could not load. Please retry."}});
    }else hc.reset(hcaptchaWidget);
-  }catch(e){$("captchaError").textContent=e.message;throw e}
+  }catch(e){showKineticMessage("Challenge unavailable");$("captchaError").textContent=e.message;throw e}
  }
  function captchaGate(){
   return new Promise(async resolve=>{
@@ -150,7 +151,7 @@
   stopKinetic();$("captchaDialog").classList.remove("open");
   if(captchaResolver){captchaResolver(result);captchaResolver=null}
  }
- $("refreshKinetic").addEventListener("click",async()=>{try{await refreshKinetic();$("captchaError").textContent=""}catch(e){$("captchaError").textContent=e.message}});
+ $("refreshKinetic").addEventListener("click",async()=>{try{await refreshKinetic();$("captchaError").textContent=""}catch(e){showKineticMessage("Try again later");$("captchaError").textContent=e.message}});
  $("cancelCaptcha").addEventListener("click",()=>closeCaptcha(null));
  $("confirmCaptcha").addEventListener("click",()=>{
   const token=window.hcaptcha&&hcaptchaWidget!==null?window.hcaptcha.getResponse(hcaptchaWidget):"";
