@@ -72,7 +72,7 @@
 
 <script>
 (()=> {
- const KEY="zephyr_pollinations_api_key",MODEL="zephyr_pollinations_model",DEFAULT_MODEL="mistralai/mistral-large-3",HISTORY="zephyr_chat_history",SAVED="zephyr_saved_chats",PERSONA="zephyr_personality";
+ const KEY="zephyr_pollinations_api_key",MODEL="zephyr_pollinations_model",DEFAULT_MODEL="mistralai/mistral-large-3",MODEL_MANUAL="zephyr_model_manual_v1",HISTORY="zephyr_chat_history",SAVED="zephyr_saved_chats",PERSONA="zephyr_personality";
  const $=id=>document.getElementById(id),messages=$("messages"),input=$("input"),send=$("send"),error=$("error"),chat=$("chat"),panel=$("panel");
  let history=[],busy=false,view="chat",freeModels=[],freeModelsReady=false;
  const personalities={
@@ -172,7 +172,12 @@
    const r=await fetch("https://lajyjvrgdyqhpxyxosoc.supabase.co/functions/v1/zephyr-proxy/models");
    if(!r.ok)throw new Error("Could not load free models ("+r.status+").");
    const data=await r.json();freeModels=Array.isArray(data.models)?data.models:[];
-   if(freeModels.length){const saved=localStorage.getItem(MODEL);const defaultAvailable=freeModels.some(m=>m.id===DEFAULT_MODEL||m.aliases?.includes(DEFAULT_MODEL));if(!saved||(saved==="openai-fast"&&defaultAvailable))localStorage.setItem(MODEL,defaultAvailable?DEFAULT_MODEL:freeModels[0].id);}
+   const preferred=[
+    {id:"mistralai/mistral-large-3",name:"Mistral Large 3"},
+    {id:"openai/gpt-5.4-nano",name:"GPT-5.4 Nano"}
+   ];
+   for(const item of preferred)if(!freeModels.some(m=>m.id===item.id||m.aliases?.includes(item.id)))freeModels.push(item);
+   if(!localStorage.getItem(MODEL_MANUAL))localStorage.setItem(MODEL,DEFAULT_MODEL);
    freeModelsReady=true;updateModelLabel();
   }catch(e){freeModelsReady=false;error.textContent="Free model list unavailable: "+e.message}
  }
@@ -214,12 +219,12 @@
  $("modelButton").addEventListener("click",()=>{
   if(hasPersonalKey()){
    const next=prompt("Pollinations model name:",model());
-   if(next&&next.trim()){localStorage.setItem(MODEL,next.trim());updateModelLabel()}
+   if(next&&next.trim()){localStorage.setItem(MODEL,next.trim());localStorage.setItem(MODEL_MANUAL,"1");updateModelLabel()}
   }else{
    if(!freeModels.length){error.textContent="Free model list is still loading. Try again in a moment.";return}
    const choices=freeModels.map((m,i)=>(i+1)+". "+m.name+" ["+m.id+"]").join("\\n");
    const selected=prompt("Choose a free model by entering its number or exact model ID:\\n\\n"+choices,model());
-   if(selected){const n=Number(selected);const chosen=Number.isInteger(n)&&n>=1&&n<=freeModels.length?freeModels[n-1]:freeModels.find(m=>m.id===selected.trim()||m.name===selected.trim());if(chosen){localStorage.setItem(MODEL,chosen.id);updateModelLabel()}else error.textContent="Choose a model from the free-model list."}
+   if(selected){const n=Number(selected);const chosen=Number.isInteger(n)&&n>=1&&n<=freeModels.length?freeModels[n-1]:freeModels.find(m=>m.id===selected.trim()||m.name===selected.trim());if(chosen){localStorage.setItem(MODEL,chosen.id);localStorage.setItem(MODEL_MANUAL,"1");updateModelLabel()}else error.textContent="Choose a model from the free-model list."}
   }
  });
  $("newChat").addEventListener("click",newConversation);$("savedChats").addEventListener("click",showSaved);$("personality").addEventListener("click",showPersonality);$("customPrompt").addEventListener("click",showCustomPrompt);
