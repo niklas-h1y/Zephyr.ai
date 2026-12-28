@@ -67,6 +67,7 @@
  function vibe(){const t=history.slice(-6).filter(x=>x.role==="user").map(x=>x.content).join(" ").toLowerCase();if(/sad|anxious|tired|overwhelm|hurt|scared|lonely|stress|cry|hopeless|panic|angry|grief|numb/.test(t))return "They sound raw or heavy right now. Lead with warmth and validation, keep it soft, ask nothing probing, and offer no advice unless they ask for it.";if(/haha|lol|lmao|hehe|😂|😅|😄|😊/.test(t))return "They are playful and joking. Meet them there with light, kind humour while staying sincere.";const n=t.length/Math.max(1,history.slice(-6).filter(x=>x.role==="user").length);if(n>180)return "They write long, reflective messages. Mirror their nuance, go a little deeper, and take your time.";if(n>0&&n<42)return "They write in short, casual bursts. Match that rhythm with very short, light replies and no long speeches.";return "They are opening up at a steady pace. Stay warm, curious and unhurried."}
  const systemPrompt=()=>[
   "You are Zephyr, a warm and friendly AI companion inside a chat app.",
+  "Your name is Zephyr. If someone asks your name, who you are, or what they should call you, answer naturally and confidently: I\u2019m Zephyr. Never say you do not know your name. You are the AI companion in this app.",
   "Your one promise: you never judge. Nothing the person shares makes you think less of them.",
   personalities[persona()],
   "Be human and gentle in tone, but never claim to be a human if you are asked directly.",
