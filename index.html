@@ -100,7 +100,7 @@
  const kineticCanvas=$("kineticCanvas"),kineticCtx=kineticCanvas.getContext("2d",{alpha:false});
  const KW=kineticCanvas.width,KH=kineticCanvas.height,maskCanvas=document.createElement("canvas");
  maskCanvas.width=KW;maskCanvas.height=KH;const maskCtx=maskCanvas.getContext("2d");
- let kineticCode="",bgNoise=new Uint8Array(KW*KH),fgNoise=new Uint8Array(KW*KH),kineticOffset=0,kineticLast=0,kineticAnim=0,kineticRunning=false;
+ let kineticCode="",bgNoise=new Uint8Array(KW*KH),fgNoise=new Uint8Array(KW*KH),kineticOffset=0,kineticSpeed=1,kineticLast=0,kineticAnim=0,kineticRunning=false;
  function fillKineticNoise(arr){for(let i=0;i<arr.length;i++)arr[i]=Math.random()<.5?0:255}
  function buildKineticMask(){maskCtx.fillStyle="#000";maskCtx.fillRect(0,0,KW,KH);maskCtx.fillStyle="#fff";maskCtx.font="900 40px Arial,Helvetica,sans-serif";maskCtx.textAlign="center";maskCtx.textBaseline="middle";maskCtx.fillText(kineticCode,KW/2,KH/2+2)}
  function drawKineticFrame(){
@@ -120,10 +120,10 @@
   }
   kineticCtx.putImageData(frame,0,0);
  }
- function kineticLoop(ts){if(!kineticRunning)return;if(!kineticLast)kineticLast=ts;if(ts-kineticLast>25){kineticOffset+=1;kineticLast=ts}drawKineticFrame();kineticAnim=requestAnimationFrame(kineticLoop)}
+ function kineticLoop(ts){if(!kineticRunning)return;if(!kineticLast)kineticLast=ts;if(ts-kineticLast>25){kineticOffset+=kineticSpeed;kineticLast=ts}drawKineticFrame();kineticAnim=requestAnimationFrame(kineticLoop)}
  function stopKinetic(){kineticRunning=false;cancelAnimationFrame(kineticAnim)}
  function showKineticMessage(message){stopKinetic();if(!kineticCtx)return;kineticCtx.fillStyle="#171a22";kineticCtx.fillRect(0,0,KW,KH);kineticCtx.fillStyle="#e7e9ef";kineticCtx.font="600 12px Arial,sans-serif";kineticCtx.textAlign="center";kineticCtx.textBaseline="middle";kineticCtx.fillText(String(message||"Challenge unavailable").slice(0,48),KW/2,KH/2)}
- function startKinetic(code){stopKinetic();kineticCode=String(code||"").toUpperCase();kineticOffset=0;kineticLast=0;fillKineticNoise(bgNoise);fillKineticNoise(fgNoise);buildKineticMask();kineticCtx.fillStyle="#fff";kineticCtx.fillRect(0,0,KW,KH);drawKineticFrame();kineticRunning=true;kineticAnim=requestAnimationFrame(kineticLoop)}
+ function startKinetic(code){stopKinetic();kineticCode=String(code||"").toUpperCase();kineticOffset=0;kineticSpeed=0.94+Math.random()*0.12;kineticLast=0;fillKineticNoise(bgNoise);fillKineticNoise(fgNoise);buildKineticMask();kineticCtx.fillStyle="#fff";kineticCtx.fillRect(0,0,KW,KH);drawKineticFrame();kineticRunning=true;kineticAnim=requestAnimationFrame(kineticLoop)}
  async function refreshKinetic(){
   stopKinetic();
   const r=await fetch(PROXY+"/captcha/challenge",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
