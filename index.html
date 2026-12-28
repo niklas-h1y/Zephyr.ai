@@ -48,15 +48,27 @@
 (()=> {
  const KEY="zephyr_pollinations_api_key",MODEL="zephyr_pollinations_model",HISTORY="zephyr_chat_history",SAVED="zephyr_saved_chats",PERSONA="zephyr_personality";
  const $=id=>document.getElementById(id),messages=$("messages"),input=$("input"),send=$("send"),error=$("error"),chat=$("chat"),panel=$("panel");
- let history=[],busy=false,view="chat";
+ let history=[],busy=false,view="chat",freeModels=[],freeModelsReady=false;
  const personalities={
   listener:"Mostly reflect back what you hear and gently name the feeling, then ask one small, gentle question about the part they lingered on.",
   cheer:"Offer warm, honest encouragement, notice small strengths, and ask one light question about what they are looking forward to.",
   calm:"Speak slowly and calmly. If someone feels overwhelmed, softly suggest one slow breath before anything else, and ask one quiet question only if there is room for it.",
   curious:"Show genuine curiosity about their day and thoughts, with one kind, open, easy question that follows exactly what they just mentioned."
  };
- const model=()=>{const saved=localStorage.getItem(MODEL);return !saved||saved==="openai-fast"?"mistralai/mistral-large-3":saved}, persona=()=>localStorage.getItem(PERSONA)||"listener";
- $("modelButton").textContent="Model: "+model();
+ const model=()=>localStorage.getItem(MODEL)||freeModels[0]?.id||"openai-fast", persona=()=>localStorage.getItem(PERSONA)||"listener";
+ const hasPersonalKey=()=>!!localStorage.getItem(KEY);
+ const updateModelLabel=()=>{$("modelButton").textContent="Model: "+model()+(hasPersonalKey()?" · BYOK":" · Free")};
+ async function loadFreeModels(){
+  try{
+   const r=await fetch("https://lajyjvrgdyqhpxyxosoc.supabase.co/functions/v1/zephyr-proxy/models");
+   if(!r.ok)throw new Error("Could not load free models ("+r.status+").");
+   const data=await r.json();freeModels=Array.isArray(data.models)?data.models:[];
+   if(freeModels.length&&!localStorage.getItem(MODEL))localStorage.setItem(MODEL,freeModels[0].id);
+   freeModelsReady=true;updateModelLabel();
+  }catch(e){freeModelsReady=false;error.textContent="Free model list unavailable: "+e.message}
+ }
+ updateModelLabel();
+ loadFreeModels();
  try{const saved=JSON.parse(localStorage.getItem(HISTORY)||"[]");if(Array.isArray(saved))history=saved.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").slice(-100)}catch{}
  function persist(){try{localStorage.setItem(HISTORY,JSON.stringify(history.slice(-100)))}catch{}}
  function render(){messages.replaceChildren();$("welcome").hidden=history.length>0||view!=="chat";panel.hidden=view==="chat";for(const item of history){const row=document.createElement("div"),avatar=document.createElement("div"),bubble=document.createElement("div");row.className="message "+item.role;avatar.className="avatar";avatar.textContent=item.role==="user"?"You":"Z";bubble.className="bubble";bubble.textContent=item.content;row.append(avatar,bubble);messages.append(row)}chat.scrollTop=chat.scrollHeight}
@@ -87,14 +99,27 @@
   localStorage.getItem("zephyr_custom_system_prompt")||""
  ].filter(Boolean).join(" ");
  $("keyButton").addEventListener("click",()=>dialog(true));
- $("removeKeyButton").addEventListener("click",()=>{localStorage.removeItem(KEY);error.textContent="Saved API key removed."});
+ $("removeKeyButton").addEventListener("click",()=>{localStorage.removeItem(KEY);error.textContent="Personal API key removed. Zephyr will use its free access.";updateModelLabel()});
  $("cancelKey").addEventListener("click",()=>dialog(false));
- $("saveKey").addEventListener("click",()=>{const key=$("keyInput").value.trim();if(!key.startsWith("sk_")){error.textContent="The key should start with sk_.";return}localStorage.setItem(KEY,key);error.textContent="";dialog(false)});
- $("modelButton").addEventListener("click",()=>{const next=prompt("Pollinations model name:",model());if(next&&next.trim()){localStorage.setItem(MODEL,next.trim());$("modelButton").textContent="Model: "+model()}});
+ $("saveKey").addEventListener("click",()=>{const key=$("keyInput").value.trim();if(!key.startsWith("sk_")){error.textContent="The key should start with sk_.";return}localStorage.setItem(KEY,key);error.textContent="";dialog(false);updateModelLabel()});
+ $("modelButton").addEventListener("click",()=>{
+  if(hasPersonalKey()){
+   const next=prompt("Pollinations model name:",model());
+   if(next&&next.trim()){localStorage.setItem(MODEL,next.trim());updateModelLabel()}
+  }else{
+   if(!freeModels.length){error.textContent="Free model list is still loading. Try again in a moment.";return}
+   const choices=freeModels.map((m,i)=>(i+1)+". "+m.name+" ["+m.id+"]").join("\\n");
+   const selected=prompt("Choose a free model by entering its number or exact model ID:\\n\\n"+choices,model());
+   if(selected){const n=Number(selected);const chosen=Number.isInteger(n)&&n>=1&&n<=freeModels.length?freeModels[n-1]:freeModels.find(m=>m.id===selected.trim()||m.name===selected.trim());if(chosen){localStorage.setItem(MODEL,chosen.id);updateModelLabel()}else error.textContent="Choose a model from the free-model list."}
+  }
+ });
  $("newChat").addEventListener("click",newConversation);$("savedChats").addEventListener("click",showSaved);$("personality").addEventListener("click",showPersonality);$("customPrompt").addEventListener("click",showCustomPrompt);
  function add(role,content){history.push({role,content});history=history.slice(-100);persist();view="chat";render()}
- async function submit(){const text=input.value.trim();if(!text||busy)return;error.textContent="";if(!localStorage.getItem(KEY)){dialog(true);error.textContent="Add your Pollinations API key to start chatting.";return}if(view!=="chat"){view="chat";render()}add("user",text);input.value="";input.style.height="auto";busy=true;send.disabled=true;send.textContent="…";const pending=document.createElement("div");pending.className="thinking";pending.textContent="Zephyr is listening…";messages.append(pending);chat.scrollTop=chat.scrollHeight;
-  try{const response=await fetch("https://gen.pollinations.ai/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+localStorage.getItem(KEY)},body:JSON.stringify({model:model(),messages:[{role:"system",content:systemPrompt()},...history.map(({role,content})=>({role,content}))],stream:false,max_tokens:2048})});if(!response.ok){let detail="";try{detail=(await response.text()).slice(0,400)}catch{}throw new Error("Pollinations API error ("+response.status+")"+(detail?": "+detail:""))}const data=await response.json();let answer=data.choices?.[0]?.message?.content;if(Array.isArray(answer))answer=answer.map(part=>part.text||"").join("");if(typeof answer!=="string"||!answer.trim())throw new Error("Pollinations returned an empty response.");pending.remove();add("assistant",answer.trim())
+ async function submit(){const text=input.value.trim();if(!text||busy)return;error.textContent="";if(!hasPersonalKey()&&!freeModelsReady){await loadFreeModels();if(!freeModelsReady||!freeModels.length){error.textContent="Free access is temporarily unavailable. Please try again shortly.";return}}if(view!=="chat"){view="chat";render()}add("user",text);input.value="";input.style.height="auto";busy=true;send.disabled=true;send.textContent="…";const pending=document.createElement("div");pending.className="thinking";pending.textContent="Zephyr is listening…";messages.append(pending);chat.scrollTop=chat.scrollHeight;
+  try{const personalKey=localStorage.getItem(KEY);
+   const target=personalKey?"https://gen.pollinations.ai/v1/chat/completions":"https://lajyjvrgdyqhpxyxosoc.supabase.co/functions/v1/zephyr-proxy/chat/completions";
+   const headers={"Content-Type":"application/json"};if(personalKey)headers.Authorization="Bearer "+personalKey;
+   const response=await fetch(target,{method:"POST",headers,body:JSON.stringify({model:model(),messages:[{role:"system",content:systemPrompt()},...history.map(({role,content})=>({role,content}))],stream:false,max_tokens:900})});if(!response.ok){let detail="";try{detail=(await response.text()).slice(0,400)}catch{}throw new Error("Pollinations API error ("+response.status+")"+(detail?": "+detail:""))}const data=await response.json();let answer=data.choices?.[0]?.message?.content;if(Array.isArray(answer))answer=answer.map(part=>part.text||"").join("");if(typeof answer!=="string"||!answer.trim())throw new Error("Pollinations returned an empty response.");pending.remove();add("assistant",answer.trim())
   }catch(e){pending.remove();error.textContent=e.message||"Something went wrong. Check your connection and API key."}finally{busy=false;send.disabled=false;send.textContent="↑";input.focus()}}
  $("form").addEventListener("submit",e=>{e.preventDefault();submit()});input.addEventListener("input",()=>{input.style.height="auto";input.style.height=Math.min(input.scrollHeight,180)+"px"});input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("form").requestSubmit()}});
  render();
