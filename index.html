@@ -15,7 +15,7 @@
 .chatarea{flex:1;min-height:0;overflow:auto;padding:28px 22px 20px;scroll-behavior:smooth}.welcome{max-width:620px;margin:12vh auto 35px;text-align:center}.eyebrow{font-size:10px;letter-spacing:.19em;text-transform:uppercase;color:#a6b69b;margin-bottom:17px}.welcome h1{font-size:clamp(28px,4.2vw,43px);line-height:1.13;letter-spacing:-1.5px;font-weight:450;margin:0 0 13px}.welcome p{font-size:13px;color:var(--muted);margin:0 auto;max-width:390px}.welcome .sub{font-size:11px;color:#6f7680;margin-top:24px}.messages{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:20px}.message{display:flex;align-items:flex-start;gap:10px}.message.user{flex-direction:row-reverse}.avatar{width:29px;height:29px;flex:0 0 29px;border-radius:11px;display:grid;place-items:center;background:#2c3330;color:#c5d3ba;font-size:11px;font-weight:650}.user .avatar{background:#39453f;color:#e3e9df}.bubble{max-width:min(82%,650px);padding:11px 15px;border:1px solid var(--line);border-radius:5px 16px 16px 16px;background:rgba(255,255,255,.035);white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.65}.user .bubble{border-radius:16px 5px 16px 16px;background:var(--user);border-color:rgba(185,201,173,.14)}.error{max-width:760px;margin:12px auto;color:var(--danger);font-size:12px;text-align:center}.thinking{color:var(--muted);font-size:12px;font-style:italic}
 .composerwrap{padding:12px 22px max(17px,env(safe-area-inset-bottom));}.composer{max-width:760px;margin:auto;border:1px solid rgba(255,255,255,.1);background:#1d2028;border-radius:22px;padding:9px 10px 9px 17px;display:flex;gap:10px;align-items:flex-end;box-shadow:0 12px 45px #0003}.composer textarea{flex:1;resize:none;max-height:180px;min-height:42px;border:0;outline:0;background:transparent;color:var(--text);padding:10px 2px;line-height:1.5;font-size:14px}.composer textarea::placeholder{color:#777e89}.send{width:42px;height:42px;flex:0 0 42px;border:0;border-radius:15px;background:var(--accent);color:#20251f;font-size:19px;font-weight:700}.send:disabled{opacity:.45}.hint{text-align:center;color:#717782;font-size:10px;margin:9px 0 0}
 .overlay{position:fixed;inset:0;z-index:5;background:rgba(0,0,0,.68);display:none;place-items:center;padding:20px}.overlay.open{display:grid}.dialog{width:min(430px,100%);background:#22252e;border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:23px;box-shadow:0 25px 80px #0009}.dialog h2{font-size:18px;font-weight:600;margin:0 0 7px}.dialog p{font-size:12px;color:var(--muted);margin:0 0 16px;line-height:1.6}.dialog input{width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:11px;background:#171a21;color:var(--text);outline:none}.dialog input.secret-key{ -webkit-text-security:disc; }.dialog input:focus{border-color:var(--accent)}.dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:17px}.primary,.secondary{padding:9px 14px;border-radius:10px;font-size:12px;font-weight:600}.primary{background:var(--accent);color:#20251f;border:0}.secondary{background:rgba(255,255,255,.05);border:1px solid var(--line)}
-.listpanel{max-width:760px;margin:0 auto}.listpanel h2{font-size:21px;font-weight:500;margin:8px 0 5px}.listpanel p{font-size:12px;color:var(--muted)}.saveditem{width:100%;text-align:left;padding:13px 14px;margin-top:8px;border:1px solid var(--line);border-radius:13px;background:rgba(255,255,255,.035)}.saveditem small{display:block;color:var(--muted);font-size:10px;margin-top:4px}
+.model-section{margin:18px 0 24px}.model-section h3{font-size:13px;font-weight:600;margin:0 0 8px;color:#dfe3dc}.model-note{font-size:11px;color:var(--muted);margin:0 0 12px}.model-choice{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;padding:13px 14px;margin:7px 0;border:1px solid var(--line);border-radius:13px;background:rgba(255,255,255,.035);transition:.15s}.model-choice:hover,.model-choice.selected{border-color:rgba(185,201,173,.5);background:rgba(185,201,173,.08)}.model-choice strong{display:block;font-size:12px;font-weight:600}.model-choice small{display:block;color:var(--muted);font-size:10px;margin-top:3px;overflow-wrap:anywhere}.model-choice .model-check{color:var(--accent);font-size:14px}.model-custom-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.model-custom-row input{min-width:0;flex:1;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#171a21;color:var(--text)}.model-custom-row button{white-space:nowrap}.model-badge{font-size:10px;color:var(--accent);border:1px solid rgba(185,201,173,.25);border-radius:20px;padding:3px 8px}.listpanel{max-width:760px;margin:0 auto}.listpanel h2{font-size:21px;font-weight:500;margin:8px 0 5px}.listpanel p{font-size:12px;color:var(--muted)}.saveditem{width:100%;text-align:left;padding:13px 14px;margin-top:8px;border:1px solid var(--line);border-radius:13px;background:rgba(255,255,255,.035)}.saveditem small{display:block;color:var(--muted);font-size:10px;margin-top:4px}
 @media(max-width:760px){.sidebar{width:66px;flex-basis:66px;padding:17px 8px}.brand{justify-content:center;padding:3px 0 22px}.brandtext,.navlabel,.navcopy,.privacy{display:none}.navbtn{justify-content:center;padding:12px 4px}.navicon{font-size:18px}.topbar{padding:0 13px;height:62px;flex-basis:62px}.toplabel span{display:none}.control{padding:7px 8px;font-size:10px}.chatarea{padding:20px 12px}.composerwrap{padding-left:12px;padding-right:12px}.welcome{margin-top:13vh}.bubble{max-width:88%}}
 @media(max-width:390px){.control{padding:6px;font-size:9px}.controls{gap:4px}.brandmark{width:34px;height:34px}}
 
@@ -216,17 +216,39 @@
  $("removeKeyButton").addEventListener("click",()=>{localStorage.removeItem(KEY);error.textContent="Personal API key removed. Zephyr will use its free access.";updateModelLabel()});
  $("cancelKey").addEventListener("click",()=>dialog(false));
  $("saveKey").addEventListener("click",()=>{const key=$("keyInput").value.trim();if(!key.startsWith("sk_")){error.textContent="The key should start with sk_.";return}localStorage.setItem(KEY,key);error.textContent="";dialog(false);updateModelLabel()});
- $("modelButton").addEventListener("click",()=>{
+ function showModels(){
+  view="models";$("welcome").hidden=true;messages.replaceChildren();panel.hidden=false;panel.replaceChildren();
+  const h=document.createElement("h2");h.textContent="Choose an AI model";
+  const intro=document.createElement("p");intro.textContent="Select the model Zephyr uses for new replies. Your selection is saved on this device.";
+  panel.append(h,intro);
   if(hasPersonalKey()){
-   const next=prompt("Pollinations model name:",model());
-   if(next&&next.trim()){localStorage.setItem(MODEL,next.trim());localStorage.setItem(MODEL_MANUAL,"1");updateModelLabel()}
-  }else{
-   if(!freeModels.length){error.textContent="Free model list is still loading. Try again in a moment.";return}
-   const choices=freeModels.map((m,i)=>(i+1)+". "+m.name+" ["+m.id+"]").join("\\n");
-   const selected=prompt("Choose a free model by entering its number or exact model ID:\\n\\n"+choices,model());
-   if(selected){const n=Number(selected);const chosen=Number.isInteger(n)&&n>=1&&n<=freeModels.length?freeModels[n-1]:freeModels.find(m=>m.id===selected.trim()||m.name===selected.trim());if(chosen){localStorage.setItem(MODEL,chosen.id);localStorage.setItem(MODEL_MANUAL,"1");updateModelLabel()}else error.textContent="Choose a model from the free-model list."}
+   const section=document.createElement("div");section.className="model-section";
+   const title=document.createElement("h3");title.textContent="Add a custom AI";
+   const note=document.createElement("p");note.className="model-note";note.textContent="Using your own Pollinations key? Enter any model ID supported by your key.";
+   const row=document.createElement("div");row.className="model-custom-row";
+   const field=document.createElement("input");field.type="text";field.autocomplete="off";field.autocapitalize="none";field.spellcheck=false;field.placeholder="e.g. provider/model-name";field.setAttribute("aria-label","Custom AI model ID");
+   const addButton=document.createElement("button");addButton.className="primary";addButton.type="button";addButton.textContent="Use model";
+   const addCustom=()=>{const id=field.value.trim();if(!id){field.focus();return}localStorage.setItem(MODEL,id);localStorage.setItem(MODEL_MANUAL,"1");updateModelLabel();showModels();error.textContent="Custom model selected: "+id};
+   addButton.addEventListener("click",addCustom);field.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addCustom()}});
+   row.append(field,addButton);section.append(title,note,row);panel.append(section);
   }
- });
+  const section=document.createElement("div");section.className="model-section";
+  const title=document.createElement("h3");title.textContent=hasPersonalKey()?"Models in the catalogue":"Available free models";
+  const note=document.createElement("p");note.className="model-note";note.textContent=hasPersonalKey()?"Choose a listed model, or enter a custom model ID above.":"Choose a model available through Zephyr's shared access.";
+  section.append(title,note);
+  const choices=[...freeModels];
+  if(!choices.some(m=>m.id===DEFAULT_MODEL))choices.unshift({id:DEFAULT_MODEL,name:"Mistral Large 3"});
+  if(!choices.some(m=>m.id==="openai/gpt-5.4-nano"))choices.push({id:"openai/gpt-5.4-nano",name:"GPT-5.4 Nano"});
+  choices.forEach(item=>{
+   const b=document.createElement("button");b.type="button";b.className="model-choice"+(model()===item.id?" selected":"");
+   const details=document.createElement("span");const name=document.createElement("strong");name.textContent=item.name||item.id;const id=document.createElement("small");id.textContent=item.id;details.append(name,id);
+   const badge=document.createElement("span");badge.className="model-check";badge.textContent=model()===item.id?"✓":"";
+   b.append(details,badge);b.addEventListener("click",()=>{localStorage.setItem(MODEL,item.id);localStorage.setItem(MODEL_MANUAL,"1");updateModelLabel();showModels();error.textContent="Model changed to "+item.id});
+   section.append(b);
+  });
+  panel.append(section);setNav("");
+ }
+ $("modelButton").addEventListener("click",showModels);
  $("newChat").addEventListener("click",newConversation);$("savedChats").addEventListener("click",showSaved);$("personality").addEventListener("click",showPersonality);$("customPrompt").addEventListener("click",showCustomPrompt);
  function add(role,content){history.push({role,content});history=history.slice(-100);persist();view="chat";render()}
  async function submit(){const text=input.value.trim();if(!text||busy)return;error.textContent="";const personalKey=localStorage.getItem(KEY);if(!personalKey&&!freeModelsReady){await loadFreeModels();if(!freeModelsReady||!freeModels.length){error.textContent="Free access is temporarily unavailable. Please try again shortly.";return}}let captcha=null;if(!personalKey){const existingPass=getCaptchaPass();if(existingPass)captcha={captchaPass:existingPass};else{captcha=await captchaGate();if(!captcha)return}}if(view!=="chat"){view="chat";render()}add("user",text);input.value="";input.style.height="auto";busy=true;send.disabled=true;send.textContent="…";const pending=document.createElement("div");pending.className="thinking";pending.textContent="Zephyr is listening…";messages.append(pending);chat.scrollTop=chat.scrollHeight;
