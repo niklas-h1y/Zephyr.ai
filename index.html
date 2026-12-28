@@ -72,7 +72,7 @@
 
 <script>
 (()=> {
- const KEY="zephyr_pollinations_api_key",MODEL="zephyr_pollinations_model",HISTORY="zephyr_chat_history",SAVED="zephyr_saved_chats",PERSONA="zephyr_personality";
+ const KEY="zephyr_pollinations_api_key",MODEL="zephyr_pollinations_model",DEFAULT_MODEL="mistralai/mistral-large-3",HISTORY="zephyr_chat_history",SAVED="zephyr_saved_chats",PERSONA="zephyr_personality";
  const $=id=>document.getElementById(id),messages=$("messages"),input=$("input"),send=$("send"),error=$("error"),chat=$("chat"),panel=$("panel");
  let history=[],busy=false,view="chat",freeModels=[],freeModelsReady=false;
  const personalities={
@@ -81,7 +81,7 @@
   calm:"Speak slowly and calmly. If someone feels overwhelmed, softly suggest one slow breath before anything else, and ask one quiet question only if there is room for it.",
   curious:"Show genuine curiosity about their day and thoughts, with one kind, open, easy question that follows exactly what they just mentioned."
  };
- const model=()=>localStorage.getItem(MODEL)||freeModels[0]?.id||"openai-fast", persona=()=>localStorage.getItem(PERSONA)||"listener";
+ const model=()=>localStorage.getItem(MODEL)||DEFAULT_MODEL, persona=()=>localStorage.getItem(PERSONA)||"listener";
  const hasPersonalKey=()=>!!localStorage.getItem(KEY);
  const PROXY="https://lajyjvrgdyqhpxyxosoc.supabase.co/functions/v1/zephyr-proxy";
  const HCAPTCHA_SITEKEY="adb648c2-4b62-4b56-a54a-677c7988c27a";
@@ -172,7 +172,7 @@
    const r=await fetch("https://lajyjvrgdyqhpxyxosoc.supabase.co/functions/v1/zephyr-proxy/models");
    if(!r.ok)throw new Error("Could not load free models ("+r.status+").");
    const data=await r.json();freeModels=Array.isArray(data.models)?data.models:[];
-   if(freeModels.length&&!localStorage.getItem(MODEL))localStorage.setItem(MODEL,freeModels[0].id);
+   if(freeModels.length){const saved=localStorage.getItem(MODEL);const defaultAvailable=freeModels.some(m=>m.id===DEFAULT_MODEL||m.aliases?.includes(DEFAULT_MODEL));if(!saved||(saved==="openai-fast"&&defaultAvailable))localStorage.setItem(MODEL,defaultAvailable?DEFAULT_MODEL:freeModels[0].id);}
    freeModelsReady=true;updateModelLabel();
   }catch(e){freeModelsReady=false;error.textContent="Free model list unavailable: "+e.message}
  }
