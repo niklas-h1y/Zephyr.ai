@@ -174,12 +174,11 @@
    const r=await fetch("https://lajyjvrgdyqhpxyxosoc.supabase.co/functions/v1/zephyr-proxy/models");
    if(!r.ok)throw new Error("Could not load free models ("+r.status+").");
    const data=await r.json();freeModels=Array.isArray(data.models)?data.models:[];
-   const preferred=[
-    {id:"mistralai/mistral-large-3",name:"Mistral Large 3"},
-    {id:"openai/gpt-5.4-nano",name:"GPT-5.4 Nano"}
-   ];
-   for(const item of preferred)if(!freeModels.some(m=>m.id===item.id||m.aliases?.includes(item.id)))freeModels.push(item);
-   if(!localStorage.getItem(MODEL_MANUAL))localStorage.setItem(MODEL,DEFAULT_MODEL);
+   freeModels.sort((a,b)=>{const am=/mistral/i.test(String(a.id)+" "+String(a.name)),bm=/mistral/i.test(String(b.id)+" "+String(b.name));return Number(bm)-Number(am)||String(a.name||a.id).localeCompare(String(b.name||b.id))});
+   if(!localStorage.getItem(MODEL_MANUAL)){
+    const preferred=freeModels.find(m=>m.id===DEFAULT_MODEL)||freeModels.find(m=>/mistral/i.test(String(m.id)+" "+String(m.name)))||freeModels[0];
+    if(preferred)localStorage.setItem(MODEL,preferred.id);
+   }
    freeModelsReady=true;updateModelLabel();
   }catch(e){freeModelsReady=false;error.textContent="Free model list unavailable: "+e.message}
  }
@@ -229,7 +228,7 @@
  function showModels(){
   view="models";$("welcome").hidden=true;messages.replaceChildren();panel.hidden=false;panel.replaceChildren();
   const h=document.createElement("h2");h.textContent="Choose an AI model";
-  const intro=document.createElement("p");intro.textContent="Select the model Zephyr uses for new replies. Your selection is saved on this device.";
+  const intro=document.createElement("p");intro.textContent="Select the model Zephyr uses for new replies. Your selection is saved on this device. Mistral models appear first when available; shared access can automatically try compatible free-model fallbacks if a provider is busy.";
   panel.append(h,intro);
   if(hasPersonalKey()){
    const section=document.createElement("div");section.className="model-section";
@@ -247,8 +246,6 @@
   const note=document.createElement("p");note.className="model-note";note.textContent=hasPersonalKey()?"Choose a listed model, or enter a custom model ID above.":"Choose a model available through Zephyr's shared access.";
   section.append(title,note);
   const choices=[...freeModels];
-  if(!choices.some(m=>m.id===DEFAULT_MODEL))choices.unshift({id:DEFAULT_MODEL,name:"Mistral Large 3"});
-  if(!choices.some(m=>m.id==="openai/gpt-5.4-nano"))choices.push({id:"openai/gpt-5.4-nano",name:"GPT-5.4 Nano"});
   choices.forEach(item=>{
    const b=document.createElement("button");b.type="button";b.className="model-choice"+(model()===item.id?" selected":"");
    const details=document.createElement("span");const name=document.createElement("strong");name.textContent=item.name||item.id;const id=document.createElement("small");id.textContent=item.id;details.append(name,id);
@@ -272,7 +269,7 @@
   try{
    const target=personalKey?"https://gen.pollinations.ai/v1/chat/completions":PROXY+"/chat/completions";
    const headers={"Content-Type":"application/json"};if(personalKey)headers.Authorization="Bearer "+personalKey;
-   const needsVision=history.some(m=>Array.isArray(m.content)&&m.content.some(part=>part?.type==="image_url"));const requestModel=needsVision?"openai/gpt-5.4-nano":model();const payload={model:requestModel,messages:[{role:"system",content:systemPrompt()},...history.map(({role,content})=>({role,content}))],stream:false,max_tokens:900};
+   const needsVision=history.some(m=>Array.isArray(m.content)&&m.content.some(part=>part?.type==="image_url"));const requestModel=needsVision?"openai/gpt-5.4-nano":model();const fallbackModels=!personalKey&&!needsVision?[...new Set([requestModel,...freeModels.filter(m=>m.id!==requestModel).map(m=>m.id)])].slice(0,4):[requestModel];const payload={model:fallbackModels.join(","),messages:[{role:"system",content:systemPrompt()},...history.map(({role,content})=>({role,content}))],stream:false,max_tokens:900};
    if(captcha)Object.assign(payload,captcha);
    const response=await fetch(target,{method:"POST",headers,body:JSON.stringify(payload)});if(!personalKey){const issued=response.headers.get("X-Zephyr-Captcha-Pass"),expires=Number(response.headers.get("X-Zephyr-Captcha-Expires")||0);if(issued&&expires>Date.now())localStorage.setItem(CAPTCHA_PASS_KEY,JSON.stringify({token:issued,expiresAt:expires}));if(response.status===403){localStorage.removeItem(CAPTCHA_PASS_KEY)}}if(!response.ok){let detail="";try{detail=(await response.text()).slice(0,400)}catch{}throw new Error("Pollinations API error ("+response.status+")"+(detail?": "+detail:""))}const data=await response.json();let answer=data.choices?.[0]?.message?.content;if(Array.isArray(answer))answer=answer.map(part=>part.text||"").join("");if(typeof answer!=="string"||!answer.trim())throw new Error("Pollinations returned an empty response.");pending.remove();const imageMatch=answer.match(/\[\[GENERATE_IMAGE:\s*([\s\S]*?)\]\]/i);if(imageMatch){const prompt=imageMatch[1].trim();const cleanAnswer=answer.replace(imageMatch[0],"").trim()||"I'll make that image for you.";add("assistant",cleanAnswer);const imagePending=document.createElement("div");imagePending.className="thinking";imagePending.textContent="Creating your image…";messages.append(imagePending);chat.scrollTop=chat.scrollHeight;try{const image=await generateImage(prompt,personalKey,captcha);imagePending.remove();addImageToLastAssistant(image,cleanAnswer)}catch(imageError){imagePending.remove();add("assistant","I couldn't generate that image this time: "+(imageError.message||"Please try again."))}}else add("assistant",answer.trim())
   }catch(e){pending.remove();if(history.at(-1)?.role==="user"&&history.at(-1)?.content===text){history.pop();persist();render()}input.value=text;error.textContent=e.message||"Something went wrong. Check your connection and API key."}finally{busy=false;send.disabled=false;send.textContent="↑";input.focus()}}
