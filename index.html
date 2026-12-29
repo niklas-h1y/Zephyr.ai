@@ -295,6 +295,11 @@
   try{
    const target=personalKey?"https://gen.pollinations.ai/v1/chat/completions":PROXY+"/chat/completions";
    const headers={"Content-Type":"application/json"};if(personalKey)headers.Authorization="Bearer "+personalKey;
+   const historyChars=()=>history.reduce((sum,m)=>sum+(typeof m.content==="string"?m.content.length:Array.isArray(m.content)?m.content.reduce((n,p)=>n+(p.type==="text"?(p.text||"").length:0),0):0),0);
+   let removedOldMessages=false;
+   while(history.length>30||historyChars()>18000){history.shift();removedOldMessages=true}
+   while(history.length&&history[0].role!=="user"){history.shift();removedOldMessages=true}
+   if(removedOldMessages){persist();pending.remove();render();messages.append(pending);error.textContent="Older messages were removed to keep this conversation within the model's context limit."}
    const needsVision=history.some(m=>Array.isArray(m.content)&&m.content.some(part=>part?.type==="image_url"));const requestModel=needsVision?"openai/gpt-5.4-nano":model();const fallbackModels=!personalKey&&!needsVision?[...new Set([requestModel,...freeModels.filter(m=>m.id!==requestModel).map(m=>m.id)])].slice(0,4):[requestModel];const payload={model:fallbackModels.join(","),messages:[{role:"system",content:systemPrompt()},...history.map(({role,content})=>({role,content}))],stream:true,max_tokens:900};
    if(captcha)Object.assign(payload,captcha);
    const response=await fetch(target,{method:"POST",headers,body:JSON.stringify(payload)});if(!personalKey){const issued=response.headers.get("X-Zephyr-Captcha-Pass"),expires=Number(response.headers.get("X-Zephyr-Captcha-Expires")||0);if(issued&&expires>Date.now())localStorage.setItem(CAPTCHA_PASS_KEY,JSON.stringify({token:issued,expiresAt:expires}));if(response.status===403){localStorage.removeItem(CAPTCHA_PASS_KEY)}}if(!response.ok){let detail="";try{detail=(await response.text()).slice(0,400)}catch{}throw new Error("Pollinations API error ("+response.status+")"+(detail?": "+detail:""))}const usedModel=response.headers.get("X-Model-Used");if(usedModel&&!needsVision&&usedModel!==requestModel)error.textContent="The selected model was busy; Zephyr used "+usedModel+" instead.";let answer="",streamed=false;
