@@ -174,7 +174,7 @@
    const r=await fetch("https://lajyjvrgdyqhpxyxosoc.supabase.co/functions/v1/zephyr-proxy/models");
    if(!r.ok)throw new Error("Could not load free models ("+r.status+").");
    const data=await r.json();freeModels=Array.isArray(data.models)?data.models:[];
-   freeModels.sort((a,b)=>{const am=/mistral/i.test(String(a.id)+" "+String(a.name)),bm=/mistral/i.test(String(b.id)+" "+String(b.name));return Number(bm)-Number(am)||String(a.name||a.id).localeCompare(String(b.name||b.id))});
+   // Preserve the server-provided order from models.txt (intersected with the live free catalogue).
    const preferred=freeModels.find(m=>m.id===DEFAULT_MODEL)||freeModels.find(m=>/mistral/i.test(String(m.id)+" "+String(m.name)))||freeModels[0];
    const selectedIsFree=freeModels.some(m=>m.id===model()||m.aliases?.includes(model()));
    if(!localStorage.getItem(MODEL_MANUAL)||(!hasPersonalKey()&&!selectedIsFree)){
