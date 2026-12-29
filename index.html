@@ -173,18 +173,31 @@
  const updateModelLabel=()=>{$("modelButton").textContent="Model: "+model()+(hasPersonalKey()?" · BYOK":" · Free")};
  async function loadFreeModels(){
   try{
-   const r=await fetch("https://lajyjvrgdyqhpxyxosoc.supabase.co/functions/v1/zephyr-proxy/models");
-   if(!r.ok)throw new Error("Could not load free models ("+r.status+").");
-   const data=await r.json();freeModels=Array.isArray(data.models)?data.models:[];
-   // Preserve the server-provided order from models.txt (intersected with the live free catalogue).
+   const [catalogueResponse, trustedResponse]=await Promise.all([
+    fetch(PROXY+"/models",{cache:"no-store"}),
+    fetch("https://raw.githubusercontent.com/niklas-h1y/Zephyr.ai/main/models.txt",{cache:"no-store"})
+   ]);
+   if(!catalogueResponse.ok)throw new Error("Could not load models ("+catalogueResponse.status+").");
+   const data=await catalogueResponse.json();
+   const catalogue=Array.isArray(data.models)?data.models:[];
+   let trustedIds=[];
+   if(trustedResponse.ok){
+    trustedIds=[...new Set((await trustedResponse.text()).split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!x.startsWith("#")))];
+   }
+   // Always show trusted models.txt entries first, regardless of Pollinations'
+   // catalogue labels. The proxy also accepts these IDs for shared-key requests.
+   const byId=new Map(catalogue.map(m=>[m.id,m]));
+   const trusted=trustedIds.map(id=>({...byId.get(id),id,name:byId.get(id)?.name||id,trusted:true}));
+   const trustedSet=new Set(trustedIds);
+   freeModels=[...trusted,...catalogue.filter(m=>!trustedSet.has(m.id))];
    const preferred=freeModels.find(m=>m.id===DEFAULT_MODEL)||freeModels.find(m=>/mistral/i.test(String(m.id)+" "+String(m.name)))||freeModels[0];
-   const selectedIsFree=freeModels.some(m=>m.id===model()||m.aliases?.includes(model()));
-   if(!localStorage.getItem(MODEL_MANUAL)||(!hasPersonalKey()&&!selectedIsFree)){
+   const selectedExists=freeModels.some(m=>m.id===model()||m.aliases?.includes(model()));
+   if(!localStorage.getItem(MODEL_MANUAL)||(!hasPersonalKey()&&!selectedExists)){
     if(preferred)localStorage.setItem(MODEL,preferred.id);
     if(!hasPersonalKey())localStorage.removeItem(MODEL_MANUAL);
    }
-   freeModelsReady=true;updateModelLabel();
-  }catch(e){freeModelsReady=false;error.textContent="Free model list unavailable: "+e.message}
+   freeModelsReady=freeModels.length>0;updateModelLabel();
+  }catch(e){freeModelsReady=false;error.textContent="Model list unavailable: "+e.message}
  }
  updateModelLabel();
  loadFreeModels();loadFreeTTSModels();
