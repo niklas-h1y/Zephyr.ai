@@ -1,6 +1,7 @@
 # Zephyr preferred text-model order
-# The live Pollinations free catalogue is authoritative: entries only appear
-# for shared-key users when Pollinations currently returns them as free.
+# Models listed here are trusted by Zephyr and are offered to shared-key users
+# even if Pollinations mislabels them as paid or omits them from its catalogue.
+# If Pollinations rejects one at runtime, the next configured fallback is tried.
 # Mistral first
 mistralai/mistral-large-3
 mistralai/mistral-small-3.2
