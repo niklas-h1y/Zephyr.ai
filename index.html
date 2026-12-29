@@ -64,7 +64,17 @@
   <div id="hcaptchaWidget"></div>
   <p><strong style="color:var(--text)">Kinetic CAPTCHA</strong> · Type the five characters as they move across the static.</p>
   <div class="kinetic-canvas-frame"><canvas id="kineticCanvas" width="220" height="84" aria-label="Animated kinetic CAPTCHA: letters move left while static moves right"></canvas></div>
-  <input class="captcha-code" id="k
+  <input class="captcha-code" id="kineticAnswer" type="text" inputmode="text" autocomplete="off" maxlength="5" autocapitalize="characters" pattern="[A-HJ-NP-Z2-9]{5}" placeholder="ENTER 5 CHARACTERS" aria-label="Five digit CAPTCHA code">
+  <div class="captcha-actions">
+   <button class="secondary" id="refreshKinetic" type="button">New code</button>
+   <button class="secondary" id="cancelCaptcha" type="button">Cancel</button>
+   <button class="primary" id="confirmCaptcha" type="button">Verify & send</button>
+  </div>
+  <p id="captchaError" role="alert" style="color:var(--danger);margin:10px 0 0"></p>
+ </div>
+</div>
+
+<script>
 (()=> {
  const KEY="zephyr_pollinations_api_key",MODEL="zephyr_pollinations_model",DEFAULT_MODEL="mistralai/mistral-large-3",MODEL_MANUAL="zephyr_model_manual_v1",HISTORY="zephyr_chat_history",SAVED="zephyr_saved_chats",PERSONA="zephyr_personality";
  const $=id=>document.getElementById(id),messages=$("messages"),input=$("input"),send=$("send"),error=$("error"),chat=$("chat"),panel=$("panel");
@@ -251,7 +261,6 @@
  }
  $("modelButton").addEventListener("click",showModels);
  $("newChat").addEventListener("click",newConversation);$("savedChats").addEventListener("click",showSaved);$("personality").addEventListener("click",showPersonality);$("customPrompt").addEventListener("click",showCustomPrompt);
-
  async function loadFreeTTSModels(){try{const r=await fetch(PROXY+"/audio/models");if(!r.ok)throw new Error("Could not load free speech models ("+r.status+").");const data=await r.json();ttsModels=Array.isArray(data.models)?data.models:[];if(!localStorage.getItem("zephyr_tts_model")||!ttsModels.some(m=>m.id===localStorage.getItem("zephyr_tts_model")))localStorage.setItem("zephyr_tts_model",ttsModels.find(m=>/kokoro|zonos/i.test(m.id))?.id||ttsModels[0]?.id||"")}catch(e){ttsModels=[];console.warn("TTS catalogue unavailable:",e.message)}}
  async function speakMessage(item,button){const textValue=String(item.content||"").trim();if(!textValue)return;const personalKey=localStorage.getItem(KEY);const modelId=localStorage.getItem("zephyr_tts_model")||ttsModels[0]?.id;if(!modelId){error.textContent="No free text-to-speech models are currently available.";return}const pass=getCaptchaPass();if(!personalKey&&!pass){error.textContent="Send one message first to complete the human check before using shared text-to-speech.";return}button.disabled=true;button.textContent="Generating…";try{if(activeAudio){activeAudio.pause();activeAudio=null}const target=personalKey?"https://gen.pollinations.ai/v1/audio/speech":PROXY+"/audio/speech";const headers={"Content-Type":"application/json"};if(personalKey)headers.Authorization="Bearer "+personalKey;const response=await fetch(target,{method:"POST",headers,body:JSON.stringify({model:modelId,input:textValue.slice(0,4000),voice:localStorage.getItem("zephyr_tts_voice")||"alloy",response_format:"mp3",...(personalKey?{}:{captchaPass:pass})})});if(!response.ok)throw new Error("Speech API error ("+response.status+"): "+(await response.text()).slice(0,240));const blob=await response.blob();const url=URL.createObjectURL(blob);const audio=new Audio(url);activeAudio=audio;button.textContent="Playing…";audio.addEventListener("ended",()=>{URL.revokeObjectURL(url);button.disabled=false;button.textContent="🔊 Listen";if(activeAudio===audio)activeAudio=null},{once:true});audio.addEventListener("error",()=>{URL.revokeObjectURL(url);button.disabled=false;button.textContent="🔊 Listen";error.textContent="Could not play the generated audio."},{once:true});await audio.play()}catch(e){button.disabled=false;button.textContent="🔊 Listen";error.textContent=e.message||"Text-to-speech failed."}}
  function add(role,content){history.push({role,content});history=history.slice(-100);persist();view="chat";render()}
@@ -273,10 +282,6 @@
  $("attachImage").addEventListener("click",()=>$("imageFiles").click());
  $("imageFiles").addEventListener("change",async e=>{const files=[...e.target.files||[]].filter(f=>f.type.startsWith("image/")).slice(0,4);for(const file of files){try{const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)});const img=new Image();img.src=data;await img.decode();const canvas=document.createElement("canvas");const scale=Math.min(1,1400/Math.max(img.width,img.height));canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);pendingImages.push(canvas.toDataURL("image/jpeg",.78))}catch(err){error.textContent="Could not read one of those images."}}e.target.value="";renderImagePreview()});
  function renderImagePreview(){const box=$("imagePreview");box.replaceChildren();pendingImages.forEach((src,i)=>{const wrap=document.createElement("div");const img=document.createElement("img");img.src=src;const b=document.createElement("button");b.type="button";b.textContent="Remove";b.addEventListener("click",()=>{pendingImages.splice(i,1);renderImagePreview()});wrap.append(img,b);box.append(wrap)})}
- $("form").addEventListener("submit",e=>{e.preventDefault();submit()});input.addEventListener("input",()=>{input.style.height="auto";input.style.height=Math.min(input.scrollHeight,180)+"px"});input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("form").requestSubmit()}});
- render();
-})();
-eElement("div");const img=document.createElement("img");img.src=src;const b=document.createElement("button");b.type="button";b.textContent="Remove";b.addEventListener("click",()=>{pendingImages.splice(i,1);renderImagePreview()});wrap.append(img,b);box.append(wrap)})}
  $("form").addEventListener("submit",e=>{e.preventDefault();submit()});input.addEventListener("input",()=>{input.style.height="auto";input.style.height=Math.min(input.scrollHeight,180)+"px"});input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("form").requestSubmit()}});
  render();
 })();
