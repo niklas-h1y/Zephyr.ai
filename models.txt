@@ -1,0 +1,17 @@
+# Zephyr preferred free-model order
+# Priority only: displayed models must also be present in Pollinations' live free catalogue.
+# Mistral first
+mistralai/mistral-large-3
+mistralai/mistral-small-4
+mistralai/mistral-small-3.2
+mistralai/mistral-5-flash
+mistralai/mistral-5-nano
+# Other model families
+openai/gpt-oss-20b
+deepseek/deepseek-v4-flash
+moonshotai/kimi-k2.6
+z-ai/glm-5.3-flash
+google/gemini-3.7-flash
+meta/llama-3.3-70b-instruct
+qwen/qwen3-coder-30b-a3b-instruct
+respan/span-01-lite
