@@ -1,0 +1,7 @@
+# Zephyr paid-model catalogue policy
+# * = automatically show every text model in Pollinations /text/models
+#     whose published pricing contains at least one non-zero rate.
+# Pricing is fetched live from Pollinations when a user has added an sk_ key;
+# no prices are hard-coded here, so catalogue price changes are reflected.
+# To restrict the list, replace * with one exact model ID per line.
+*
