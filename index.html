@@ -174,23 +174,11 @@
  const updateModelLabel=()=>{$("modelButton").textContent="Model: "+model()+(hasPersonalKey()?" · BYOK":" · Free")};
  async function loadFreeModels(){
   try{
-   const [catalogueResponse, trustedResponse]=await Promise.all([
-    fetch(PROXY+"/models",{cache:"no-store"}),
-    fetch("https://raw.githubusercontent.com/niklas-h1y/Zephyr.ai/main/models.txt",{cache:"no-store"})
-   ]);
+   const catalogueResponse=await fetch(PROXY+"/models",{cache:"no-store"});
    if(!catalogueResponse.ok)throw new Error("Could not load models ("+catalogueResponse.status+").");
    const data=await catalogueResponse.json();
-   const catalogue=Array.isArray(data.models)?data.models:[];
-   let trustedIds=[];
-   if(trustedResponse.ok){
-    trustedIds=[...new Set((await trustedResponse.text()).split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!x.startsWith("#")))];
-   }
-   // Always show trusted models.txt entries first, regardless of Pollinations'
-   // catalogue labels. The proxy also accepts these IDs for shared-key requests.
-   const byId=new Map(catalogue.map(m=>[m.id,m]));
-   const trusted=trustedIds.map(id=>({...byId.get(id),id,name:byId.get(id)?.name||id,trusted:true}));
-   const trustedSet=new Set(trustedIds);
-   freeModels=[...trusted,...catalogue.filter(m=>!trustedSet.has(m.id))];
+   freeModels=Array.isArray(data.models)?data.models.filter(m=>m&&typeof m.id==="string"):[];
+   freeModels=[...new Map(freeModels.map(m=>[m.id,m])).values()];
    const preferred=freeModels.find(m=>m.id===DEFAULT_MODEL)||freeModels.find(m=>/mistral/i.test(String(m.id)+" "+String(m.name)))||freeModels[0];
    const selectedExists=freeModels.some(m=>m.id===model()||m.aliases?.includes(model()));
    if(!localStorage.getItem(MODEL_MANUAL)||(!hasPersonalKey()&&!selectedExists)){
