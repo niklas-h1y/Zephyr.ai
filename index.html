@@ -242,16 +242,6 @@
   const intro=document.createElement("p");intro.textContent="Select the model Zephyr uses for new replies. Your selection is saved on this device. Mistral models appear first when available; shared access can automatically try compatible free-model fallbacks if a provider is busy.";
   panel.append(h,intro);
   const section=document.createElement("div");section.className="model-section";
-   const title=document.createElement("h3");title.textContent="Add a custom AI";
-   const note=document.createElement("p");note.className="model-note";note.textContent="Using your own Pollinations key? Enter any model ID supported by your key.";
-   const row=document.createElement("div");row.className="model-custom-row";
-   const field=document.createElement("input");field.type="text";field.autocomplete="off";field.autocapitalize="none";field.spellcheck=false;field.placeholder="e.g. provider/model-name";field.setAttribute("aria-label","Custom AI model ID");
-   const addButton=document.createElement("button");addButton.className="primary";addButton.type="button";addButton.textContent="Use model";
-   const addCustom=()=>{const id=field.value.trim();if(!id){field.focus();return}localStorage.setItem(MODEL,id);localStorage.setItem(MODEL_MANUAL,"1");updateModelLabel();showModels();error.textContent="Custom model selected: "+id};
-   addButton.addEventListener("click",addCustom);field.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addCustom()}});
-   row.append(field,addButton);section.append(title,note,row);panel.append(section);
-  }
-  const section=document.createElement("div");section.className="model-section";
   const title=document.createElement("h3");title.textContent=hasPersonalKey()?"Models in the catalogue":"Available free models";
   const note=document.createElement("p");note.className="model-note";note.textContent=hasPersonalKey()?"Choose a listed model, or enter a custom model ID above.":"Choose a model available through Zephyr's shared access.";
   section.append(title,note);
