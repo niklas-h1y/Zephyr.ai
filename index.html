@@ -79,7 +79,7 @@
 (()=> {
  const KEY="zephyr_pollinations_api_key",MODEL="zephyr_pollinations_model",DEFAULT_MODEL="mistralai/mistral-large-3",MODEL_MANUAL="zephyr_model_manual_v1",HISTORY="zephyr_chat_history",SAVED="zephyr_saved_chats",PERSONA="zephyr_personality";
  const $=id=>document.getElementById(id),messages=$("messages"),input=$("input"),send=$("send"),error=$("error"),chat=$("chat"),panel=$("panel");
- let history=[],busy=false,view="chat",freeModels=[],freeModelsReady=false,pendingImages=[],activeAudio=null;let currentChatId=localStorage.getItem("zephyr_current_chat_id")||("chat-"+Date.now()+"-"+Math.random().toString(36).slice(2));localStorage.setItem("zephyr_current_chat_id",currentChatId);
+ let history=[],busy=false,view="chat",freeModels=[],paidModels=[],paidModelsReady=false,freeModelsReady=false,pendingImages=[],activeAudio=null;let currentChatId=localStorage.getItem("zephyr_current_chat_id")||("chat-"+Date.now()+"-"+Math.random().toString(36).slice(2));localStorage.setItem("zephyr_current_chat_id",currentChatId);
  const personalities={
   listener:"Mostly reflect back what you hear and gently name the feeling, then ask one small, gentle question about the part they lingered on.",
   cheer:"Offer warm, honest encouragement, notice small strengths, and ask one light question about what they are looking forward to.",
@@ -172,6 +172,19 @@
  });
 
  const updateModelLabel=()=>{$("modelButton").textContent="Model: "+model()+(hasPersonalKey()?" · BYOK":" · Free")};
+ const priceText=item=>{const p=item?.pricing;if(!p||typeof p!=="object")return "Paid · price not published";const entries=Object.entries(p).filter(([,v])=>typeof v==="number"&&Number.isFinite(v));if(!entries.length)return "Paid · price details unavailable";return entries.map(([k,v])=>k.replace(/([a-z])([A-Z])/g,"$1 $2").replace(/_/g," ")+": $"+Number(v).toLocaleString("en-US",{maximumFractionDigits:10})+" / unit").join(" · ")};
+ async function loadPaidModels(){
+  if(!hasPersonalKey()){paidModels=[];paidModelsReady=false;return}
+  try{
+   const [listResponse,catalogueResponse]=await Promise.all([fetch("./paid_models.txt",{cache:"no-store"}),fetch("https://gen.pollinations.ai/text/models?reliability=all&limit=500",{cache:"no-store"})]);
+   if(!listResponse.ok||!catalogueResponse.ok)throw new Error("Paid model catalogue is unavailable.");
+   const allow=(await listResponse.text()).split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!x.startsWith("#"));
+   const data=await catalogueResponse.json(),items=Array.isArray(data)?data:(data.data||data.models||[]);
+   paidModels=allow.includes("*")?items.filter(m=>m&&m.id&&m.pricing&&Object.values(m.pricing).some(v=>typeof v==="number"&&v>0)):items.filter(m=>m&&allow.includes(m.id));
+   paidModels=paidModels.map(m=>({id:String(m.id),name:String(m.name||m.title||m.id),pricing:m.pricing,pricing_variants:m.pricing_variants}));
+   paidModelsReady=true;
+  }catch(e){paidModels=[];paidModelsReady=false;error.textContent="Paid model prices unavailable: "+e.message}
+ }
  async function loadFreeModels(){
   try{
    const catalogueResponse=await fetch(PROXY+"/models",{cache:"no-store"});
@@ -181,7 +194,7 @@
    freeModels=[...new Map(freeModels.map(m=>[m.id,m])).values()];
    const preferred=freeModels.find(m=>m.id===DEFAULT_MODEL)||freeModels.find(m=>/mistral/i.test(String(m.id)+" "+String(m.name)))||freeModels[0];
    const selectedExists=freeModels.some(m=>m.id===model()||m.aliases?.includes(model()));
-   if(!selectedExists){
+   if(!hasPersonalKey()&&!selectedExists){
     if(preferred)localStorage.setItem(MODEL,preferred.id);
     if(!hasPersonalKey())localStorage.removeItem(MODEL_MANUAL);
    }
@@ -233,17 +246,17 @@
  ].filter(Boolean).join(" ");
  };
  $("keyButton").addEventListener("click",()=>dialog(true));
- $("removeKeyButton").addEventListener("click",()=>{localStorage.removeItem(KEY);error.textContent="Personal API key removed. Zephyr will use its free access.";updateModelLabel()});
+ $("removeKeyButton").addEventListener("click",()=>{localStorage.removeItem(KEY);if(freeModelsReady&&!freeModels.some(m=>m.id===model()||m.aliases?.includes(model())))localStorage.setItem(MODEL,(freeModels.find(m=>m.id===DEFAULT_MODEL)||freeModels[0]||{id:DEFAULT_MODEL}).id);error.textContent="Personal API key removed. Zephyr will use its free access.";updateModelLabel()});
  $("cancelKey").addEventListener("click",()=>dialog(false));
- $("saveKey").addEventListener("click",()=>{const key=$("keyInput").value.trim();if(!key.startsWith("sk_")){error.textContent="The key should start with sk_.";return}localStorage.setItem(KEY,key);error.textContent="";dialog(false);updateModelLabel()});
+ $("saveKey").addEventListener("click",()=>{const key=$("keyInput").value.trim();if(!key.startsWith("sk_")){error.textContent="The key should start with sk_.";return}localStorage.setItem(KEY,key);error.textContent="";dialog(false);updateModelLabel();loadPaidModels()});
  function showModels(){
   view="models";$("welcome").hidden=true;messages.replaceChildren();panel.hidden=false;panel.replaceChildren();
   const h=document.createElement("h2");h.textContent="Choose an AI model";
   const intro=document.createElement("p");intro.textContent="Select the model Zephyr uses for new replies. Your selection is saved on this device. Mistral models appear first when available; shared access can automatically try compatible free-model fallbacks if a provider is busy.";
   panel.append(h,intro);
   const section=document.createElement("div");section.className="model-section";
-  const title=document.createElement("h3");title.textContent=hasPersonalKey()?"Models in the catalogue":"Available free models";
-  const note=document.createElement("p");note.className="model-note";note.textContent=hasPersonalKey()?"Choose a listed model, or enter a custom model ID above.":"Choose a model available through Zephyr's shared access.";
+  const title=document.createElement("h3");title.textContent="Available free models";
+  const note=document.createElement("p");note.className="model-note";note.textContent="Free models use Zephyr’s shared access. Paid models require your own Pollinations secret key.";
   section.append(title,note);
   const choices=[...freeModels];
   choices.forEach(item=>{
@@ -253,9 +266,11 @@
    b.append(details,badge);b.addEventListener("click",()=>{localStorage.setItem(MODEL,item.id);localStorage.setItem(MODEL_MANUAL,"1");updateModelLabel();showModels();error.textContent="Model changed to "+item.id});
    section.append(b);
   });
-  panel.append(section);const ttsSection=document.createElement("div");ttsSection.className="model-section";const ttsTitle=document.createElement("h3");ttsTitle.textContent="Text-to-speech";const ttsNote=document.createElement("p");ttsNote.className="model-note";ttsNote.textContent="Choose a free speech model and voice. Use Listen beneath any Zephyr reply.";ttsSection.append(ttsTitle,ttsNote);const settings=document.createElement("div");settings.className="tts-settings";const modelLabel=document.createElement("label");modelLabel.textContent="Speech model";const modelSelect=document.createElement("select");TTS_MODELS.forEach(m=>{const opt=document.createElement("option");opt.value=m.id;opt.textContent=m.name;modelSelect.append(opt)});modelSelect.value=localStorage.getItem("zephyr_tts_model")||TTS_MODELS[0].id;modelSelect.addEventListener("change",()=>localStorage.setItem("zephyr_tts_model",modelSelect.value));modelLabel.append(modelSelect);const voiceLabel=document.createElement("label");voiceLabel.textContent="Voice";const voiceSelect=document.createElement("select");["alloy","nova","shimmer","echo","fable","onyx","coral","sage"].forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;voiceSelect.append(o)});voiceSelect.value=localStorage.getItem("zephyr_tts_voice")||"alloy";voiceSelect.addEventListener("change",()=>localStorage.setItem("zephyr_tts_voice",voiceSelect.value));voiceLabel.append(voiceSelect);settings.append(modelLabel,voiceLabel);ttsSection.append(settings);panel.append(ttsSection);setNav("");
+  panel.append(section);
+  if(hasPersonalKey()){const paidSection=document.createElement("div");paidSection.className="model-section";const paidTitle=document.createElement("h3");paidTitle.textContent="Paid models · your key";const paidNote=document.createElement("p");paidNote.className="model-note";paidNote.textContent=paidModelsReady?"Prices below are the live Pollinations catalogue rates. Charges are billed to your Pollinations balance.":"Loading live paid-model prices…";paidSection.append(paidTitle,paidNote);paidModels.forEach(item=>{const b=document.createElement("button");b.type="button";b.className="model-choice"+(model()===item.id?" selected":"");const details=document.createElement("span");const name=document.createElement("strong");name.textContent=item.name;const id=document.createElement("small");id.textContent=item.id+" · "+priceText(item);details.append(name,id);const badge=document.createElement("span");badge.className="model-check";badge.textContent=model()===item.id?"✓":"";b.append(details,badge);b.addEventListener("click",()=>{localStorage.setItem(MODEL,item.id);localStorage.setItem(MODEL_MANUAL,"1");updateModelLabel();showModels();error.textContent="Paid model selected. Usage will be charged to your Pollinations balance."});paidSection.append(b)});if(!paidModelsReady){const retry=document.createElement("button");retry.type="button";retry.className="secondary";retry.textContent="Retry paid catalogue";retry.addEventListener("click",async()=>{await loadPaidModels();showModels()});paidSection.append(retry)}panel.append(paidSection)}
+  const ttsSection=document.createElement("div");ttsSection.className="model-section";const ttsTitle=document.createElement("h3");ttsTitle.textContent="Text-to-speech";const ttsNote=document.createElement("p");ttsNote.className="model-note";ttsNote.textContent="Choose a free speech model and voice. Use Listen beneath any Zephyr reply.";ttsSection.append(ttsTitle,ttsNote);const settings=document.createElement("div");settings.className="tts-settings";const modelLabel=document.createElement("label");modelLabel.textContent="Speech model";const modelSelect=document.createElement("select");TTS_MODELS.forEach(m=>{const opt=document.createElement("option");opt.value=m.id;opt.textContent=m.name;modelSelect.append(opt)});modelSelect.value=localStorage.getItem("zephyr_tts_model")||TTS_MODELS[0].id;modelSelect.addEventListener("change",()=>localStorage.setItem("zephyr_tts_model",modelSelect.value));modelLabel.append(modelSelect);const voiceLabel=document.createElement("label");voiceLabel.textContent="Voice";const voiceSelect=document.createElement("select");["alloy","nova","shimmer","echo","fable","onyx","coral","sage"].forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;voiceSelect.append(o)});voiceSelect.value=localStorage.getItem("zephyr_tts_voice")||"alloy";voiceSelect.addEventListener("change",()=>localStorage.setItem("zephyr_tts_voice",voiceSelect.value));voiceLabel.append(voiceSelect);settings.append(modelLabel,voiceLabel);ttsSection.append(settings);panel.append(ttsSection);setNav("");
  }
- $("modelButton").addEventListener("click",showModels);
+ $("modelButton").addEventListener("click",async()=>{if(hasPersonalKey()&&!paidModelsReady)await loadPaidModels();showModels()});
  $("newChat").addEventListener("click",newConversation);$("savedChats").addEventListener("click",showSaved);$("personality").addEventListener("click",showPersonality);$("customPrompt").addEventListener("click",showCustomPrompt);
  const TTS_MODELS=[{id:"openai/tts-1",name:"OpenAI TTS-1"},{id:"openai/tts-1-hd",name:"OpenAI TTS-1 HD"}];
  if(!TTS_MODELS.some(m=>m.id===localStorage.getItem("zephyr_tts_model")))localStorage.setItem("zephyr_tts_model",TTS_MODELS[0].id);
