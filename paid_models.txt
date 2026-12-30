@@ -5,3 +5,4 @@
 # no prices are hard-coded here, so catalogue price changes are reflected.
 # To restrict the list, replace * with one exact model ID per line.
 *
+mistralai/mistral-5-nano
