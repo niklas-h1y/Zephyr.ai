@@ -181,7 +181,7 @@
    freeModels=[...new Map(freeModels.map(m=>[m.id,m])).values()];
    const preferred=freeModels.find(m=>m.id===DEFAULT_MODEL)||freeModels.find(m=>/mistral/i.test(String(m.id)+" "+String(m.name)))||freeModels[0];
    const selectedExists=freeModels.some(m=>m.id===model()||m.aliases?.includes(model()));
-   if(!localStorage.getItem(MODEL_MANUAL)||(!hasPersonalKey()&&!selectedExists)){
+   if(!selectedExists){
     if(preferred)localStorage.setItem(MODEL,preferred.id);
     if(!hasPersonalKey())localStorage.removeItem(MODEL_MANUAL);
    }
@@ -241,8 +241,7 @@
   const h=document.createElement("h2");h.textContent="Choose an AI model";
   const intro=document.createElement("p");intro.textContent="Select the model Zephyr uses for new replies. Your selection is saved on this device. Mistral models appear first when available; shared access can automatically try compatible free-model fallbacks if a provider is busy.";
   panel.append(h,intro);
-  if(hasPersonalKey()){
-   const section=document.createElement("div");section.className="model-section";
+  const section=document.createElement("div");section.className="model-section";
    const title=document.createElement("h3");title.textContent="Add a custom AI";
    const note=document.createElement("p");note.className="model-note";note.textContent="Using your own Pollinations key? Enter any model ID supported by your key.";
    const row=document.createElement("div");row.className="model-custom-row";
